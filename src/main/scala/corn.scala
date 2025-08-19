@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-07-23 10:04:00 pm                                       *
+ * Last Modified: 2025-08-19 09:16:13 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -64,6 +64,15 @@ class Corn(p: CornParams) extends Module(p) {
   // ******************************
   for (c <- 0 until p.nCbo) {
     io.b_cbo(c).ready := true.B
+  }
+
+  // ******************************
+  //              HW
+  // ******************************
+  if (p.useHw) {
+    for (h <- 0 until p.nHart) {
+      io.b_hw.get(h).free := true.B
+    }
   }
 
   // ******************************

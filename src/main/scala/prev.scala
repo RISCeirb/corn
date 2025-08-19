@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-11 05:46:09 pm                                       *
+ * Last Modified: 2025-08-19 09:19:05 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -65,7 +65,7 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //              PREV
   // ------------------------------
-  val m_req = Module(new MilkReqInBack(p.pPrevBus(0), p.useFsmReg))
+  val m_req = Module(new MilkReqInBack(p.pPrevBus(0), p.useFsmReg, true))
 
   m_req.io.b_port <> io.b_prev.req
 
@@ -131,7 +131,7 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //              NEXT
   // ------------------------------
-  val m_next = Module(new GenReg(p, new NextCtrlBus(p), UInt(0.W), false, false, false, true))
+  val m_next = Module(new GenReg(p, new NextCtrlBus(p), UInt(0.W), false, false, false, true, true))
 
   w_wait_next := ~m_next.io.b_in.ready
 
@@ -162,8 +162,8 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //            REGISTER
   // ------------------------------
-  val m_rdata = Module(new GenReg(p, UInt(0.W), UInt(p.nDataBit.W), false, false, false, false))
-  val m_reg = Module(new GenReg(p, new PrevCtrlBus(p), UInt(0.W), false, false, false, true))
+  val m_rdata = Module(new GenReg(p, UInt(0.W), UInt(p.nDataBit.W), false, false, false, false, true))
+  val m_reg = Module(new GenReg(p, new PrevCtrlBus(p), UInt(0.W), false, false, false, true, true))
 
   val w_ack = Wire(new GenVBus(p, new PrevCtrlBus(p), UInt(p.nDataBit.W)))
 
@@ -202,7 +202,7 @@ class Prev(p: CornParams) extends Module {
   // ******************************
   //              ACK
   // ******************************
-  val m_wport = if (!p.readOnly) Some(Module(new MilkDataInBack(p.pPrevBus(0), false))) else None
+  val m_wport = if (!p.readOnly) Some(Module(new MilkDataInBack(p.pPrevBus(0), false, true))) else None
 
   val m_alu = if (!p.readOnly && p.useAmo) Some(Module(new Alu(p.pPrevBus(0)))) else None
 

@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-07-24 04:12:45 pm                                       *
+ * Last Modified: 2025-08-19 09:18:18 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -50,6 +50,15 @@ trait CornParams extends CacheParams {
   def nCbo: Int = 0
 
   // ------------------------------
+  //            GENERIC
+  // ------------------------------
+  def useHw: Boolean = pPrevBus(0).useHw
+  def usePlow: Boolean = pPrevBus(0).usePlow
+  def hasPlowExec: Boolean = pPrevBus(0).hasPlowExec
+  def hasPlowHard: String = pPrevBus(0).hasPlowHard
+  def usePlowRnd: Boolean = pPrevBus(0).usePlowRnd
+
+  // ------------------------------
   //           CONTROLLER
   // ------------------------------
   def useFsmReg: Boolean
@@ -81,7 +90,13 @@ trait CornParams extends CacheParams {
     nHart = pPrevBus(0).nHart,
     nAddrBit = pPrevBus(0).nAddrBit,
     useAmo = false,
-    nDataByte = pPrevBus(0).nDataByte
+    nDataByte = pPrevBus(0).nDataByte,
+
+    useHw = pPrevBus(0).useHw,
+    usePlow = pPrevBus(0).usePlow,
+    hasPlowExec = pPrevBus(0).hasPlowExec,
+    hasPlowHard = pPrevBus(0).hasPlowHard,
+    usePlowRnd = pPrevBus(0).usePlowRnd
   )
 }
 
@@ -149,7 +164,13 @@ object CornConfig {
       nHart = 1,
       nAddrBit = 32,
       useAmo = false,
-      nDataByte = 4
+      nDataByte = 4,
+
+      useHw = false,
+      usePlow = false,
+      hasPlowExec = false,
+      hasPlowHard = "",
+      usePlowRnd = false
     )),
 
     // ------------------------------
