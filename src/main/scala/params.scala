@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-20 03:53:44 pm                                       *
+ * Last Modified: 2025-08-21 10:52:29 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -139,11 +139,7 @@ object CornConfig {
     //        PREVIOUS MEMORY
     // ------------------------------
     pPrevBus: Array[MilkParams] = Array(new MilkConfig(
-      pGen = new GenConfig(
-        isSim = true,
-        
-        nHart = 1
-      ),
+      pGen = GenConfig.V0,
 
       nAddrBit = 32,
       readOnly = false,
