@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-11 05:45:38 pm                                       *
+ * Last Modified: 2025-08-20 03:24:45 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -25,16 +25,16 @@ import herd.common.mem.milk._
 
 class Next(p: CornParams) extends Module {
   val io = IO(new Bundle {
-    val b_in = Flipped(new GenRVIO(p, new NextCtrlBus(p), UInt(0.W)))
+    val b_in = Flipped(new GenRVIO(p.pGen, new NextCtrlBus(p), UInt(0.W)))
 
     val b_next = new MilkIO(p.pNextBus)
 
-    val b_through = if (!p.readOnly) Some(Flipped(new GenRVIO(p, UInt(0.W), UInt(p.nDataBit.W)))) else None
+    val b_through = if (!p.readOnly) Some(Flipped(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W)))) else None
     val o_rep = Output(new EndBus(p))
     val b_write = Flipped(new WriteIO(p))
   })
 
-  val m_buf = Module(new GenFifo(p, new NextCtrlBus(p), UInt(0.W), 4, p.nNextBufferDepth, 1, 1, false))
+  val m_buf = Module(new GenFifo(p.pGen, new NextCtrlBus(p), UInt(0.W), 4, p.nNextBufferDepth, 1, 1, false))
 
   // ******************************
   //              REQ
@@ -89,7 +89,7 @@ class Next(p: CornParams) extends Module {
   // *******************************
   //              ACK
   // *******************************
-  val m_through = if (!p.readOnly) Some(Module(new GenFifo(p, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))) else None
+  val m_through = if (!p.readOnly) Some(Module(new GenFifo(p.pGen, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))) else None
 
   // ------------------------------
   //             BUFFER

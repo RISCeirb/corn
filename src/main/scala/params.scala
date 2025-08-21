@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-07-24 04:12:45 pm                                       *
+ * Last Modified: 2025-08-20 03:53:44 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -37,11 +37,13 @@ trait CornParams extends CacheParams {
   def nPrevMax: Int = 1
 
   // ------------------------------
+  //            GENERIC
+  // ------------------------------
+  def pGen: GenParams = pPrevBus(0).pGen
+
+  // ------------------------------
   //             GLOBAL
   // ------------------------------
-  def isSim: Boolean
-
-  def nHart: Int = pPrevBus(0).nHart
   def nAddrBit: Int = pPrevBus(0).nAddrBit
   def readOnly: Boolean = pPrevBus(0).readOnly
   def useRsv: Boolean = pPrevBus(0).useAmo
@@ -75,11 +77,10 @@ trait CornParams extends CacheParams {
   //          NEXT MEMORY
   // ------------------------------
   def pNextBus: MilkParams = new MilkConfig(
-    isSim = pPrevBus(0).isSim,
+    pGen = pGen,
     
-    readOnly = pPrevBus(0).readOnly,
-    nHart = pPrevBus(0).nHart,
     nAddrBit = pPrevBus(0).nAddrBit,
+    readOnly = pPrevBus(0).readOnly,
     useAmo = false,
     nDataByte = pPrevBus(0).nDataByte
   )
@@ -93,11 +94,6 @@ case class CornConfig (
   //        PREVIOUS MEMORY
   // ------------------------------
   pPrevBus: Array[MilkParams], 
-
-  // ------------------------------
-  //            GLOBAL
-  // ------------------------------
-  isSim: Boolean,
 
   // ------------------------------
   //          CONTROLLER
@@ -143,19 +139,17 @@ object CornConfig {
     //        PREVIOUS MEMORY
     // ------------------------------
     pPrevBus: Array[MilkParams] = Array(new MilkConfig(
-      isSim = true,
+      pGen = new GenConfig(
+        isSim = true,
+        
+        nHart = 1
+      ),
 
-      readOnly = false,
-      nHart = 1,
       nAddrBit = 32,
+      readOnly = false,
       useAmo = false,
       nDataByte = 4
     )),
-
-    // ------------------------------
-    //            GLOBAL
-    // ------------------------------
-    isSim: Boolean = true,
 
     // ------------------------------
     //          CONTROLLER
@@ -174,8 +168,6 @@ object CornConfig {
   ): CornConfig = new CornConfig(
     pPrevBus = pPrevBus,
 
-    isSim = isSim,
-
     useFsmReg = useFsmReg,
     nNextBufferDepth = nNextBufferDepth,
     nThroughBufferDepth = nThroughBufferDepth,
@@ -189,13 +181,9 @@ object CornConfig {
   def apply(
     pPrevBus: Array[MilkParams], 
 
-    isSim: Boolean,
-
     pAbs: CornAbs
   ): CornConfig = new CornConfig(
     pPrevBus = pPrevBus,
-
-    isSim = isSim,
 
     useFsmReg = pAbs.useFsmReg,
     nNextBufferDepth = pAbs.nNextBufferDepth,
