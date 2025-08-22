@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-19 09:19:05 am                                       *
+ * Last Modified: 2025-08-21 10:55:41 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -35,11 +35,11 @@ class Prev(p: CornParams) extends Module {
     val i_rep = Input(Bool())
     val b_acc = Flipped(new AccessIO(p))
 
-    val b_next = new GenRVIO(p, new NextCtrlBus(p), UInt(0.W))
+    val b_next = new GenRVIO(p.pGen, new NextCtrlBus(p), UInt(0.W))
 
     val b_read = Flipped(new ReadIO(p))
     val b_write = if (!p.readOnly) Some(Flipped(new WriteIO(p))) else None
-    val b_through = if (!p.readOnly) Some(new GenRVIO(p, UInt(0.W), UInt(p.nDataBit.W))) else None
+    val b_through = if (!p.readOnly) Some(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W))) else None
   })
 
   val init_rsv = Wire(Vec(p.nHart, new ReserveBus(p)))
@@ -60,7 +60,7 @@ class Prev(p: CornParams) extends Module {
   // ******************************
   //              REQ
   // ******************************
-  val w_req = Wire(new GenVBus(p, new PrevCtrlBus(p), UInt(0.W)))
+  val w_req = Wire(new GenVBus(p.pGen, new PrevCtrlBus(p), UInt(0.W)))
 
   // ------------------------------
   //              PREV
@@ -131,7 +131,7 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //              NEXT
   // ------------------------------
-  val m_next = Module(new GenReg(p, new NextCtrlBus(p), UInt(0.W), false, false, false, true, true))
+  val m_next = Module(new GenReg(p.pGen, new NextCtrlBus(p), UInt(0.W), false, false, false, true, true))
 
   w_wait_next := ~m_next.io.b_in.ready
 
@@ -162,10 +162,10 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //            REGISTER
   // ------------------------------
-  val m_rdata = Module(new GenReg(p, UInt(0.W), UInt(p.nDataBit.W), false, false, false, false, true))
-  val m_reg = Module(new GenReg(p, new PrevCtrlBus(p), UInt(0.W), false, false, false, true, true))
+  val m_rdata = Module(new GenReg(p.pGen, UInt(0.W), UInt(p.nDataBit.W), false, false, false, false, true))
+  val m_reg = Module(new GenReg(p.pGen, new PrevCtrlBus(p), UInt(0.W), false, false, false, true, true))
 
-  val w_ack = Wire(new GenVBus(p, new PrevCtrlBus(p), UInt(p.nDataBit.W)))
+  val w_ack = Wire(new GenVBus(p.pGen, new PrevCtrlBus(p), UInt(p.nDataBit.W)))
 
   // Register
   w_wait_reg := ~m_reg.io.b_in.ready

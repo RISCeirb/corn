@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-19 09:18:18 am                                       *
+ * Last Modified: 2025-08-21 10:51:45 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -37,26 +37,19 @@ trait CornParams extends CacheParams {
   def nPrevMax: Int = 1
 
   // ------------------------------
+  //            GENERIC
+  // ------------------------------
+  def pGen: GenParams = pPrevBus(0).pGen
+
+  // ------------------------------
   //             GLOBAL
   // ------------------------------
-  def isSim: Boolean
-
-  def nHart: Int = pPrevBus(0).nHart
   def nAddrBit: Int = pPrevBus(0).nAddrBit
   def readOnly: Boolean = pPrevBus(0).readOnly
   def useRsv: Boolean = pPrevBus(0).useAmo
   def useAmo: Boolean = pPrevBus(0).useAmo
   def nOpBit: Int = pPrevBus(0).nOpBit
   def nCbo: Int = 0
-
-  // ------------------------------
-  //            GENERIC
-  // ------------------------------
-  def useHw: Boolean = pPrevBus(0).useHw
-  def usePlow: Boolean = pPrevBus(0).usePlow
-  def hasPlowExec: Boolean = pPrevBus(0).hasPlowExec
-  def hasPlowHard: String = pPrevBus(0).hasPlowHard
-  def usePlowRnd: Boolean = pPrevBus(0).usePlowRnd
 
   // ------------------------------
   //           CONTROLLER
@@ -84,19 +77,12 @@ trait CornParams extends CacheParams {
   //          NEXT MEMORY
   // ------------------------------
   def pNextBus: MilkParams = new MilkConfig(
-    isSim = pPrevBus(0).isSim,
-    
-    readOnly = pPrevBus(0).readOnly,
-    nHart = pPrevBus(0).nHart,
-    nAddrBit = pPrevBus(0).nAddrBit,
-    useAmo = false,
-    nDataByte = pPrevBus(0).nDataByte,
+    pGen = pPrevBus(0).pGen,
 
-    useHw = pPrevBus(0).useHw,
-    usePlow = pPrevBus(0).usePlow,
-    hasPlowExec = pPrevBus(0).hasPlowExec,
-    hasPlowHard = pPrevBus(0).hasPlowHard,
-    usePlowRnd = pPrevBus(0).usePlowRnd
+    nAddrBit = pPrevBus(0).nAddrBit,
+    readOnly = pPrevBus(0).readOnly,
+    useAmo = false,
+    nDataByte = pPrevBus(0).nDataByte
   )
 }
 
@@ -108,11 +94,6 @@ case class CornConfig (
   //        PREVIOUS MEMORY
   // ------------------------------
   pPrevBus: Array[MilkParams], 
-
-  // ------------------------------
-  //            GLOBAL
-  // ------------------------------
-  isSim: Boolean,
 
   // ------------------------------
   //          CONTROLLER
@@ -158,25 +139,13 @@ object CornConfig {
     //        PREVIOUS MEMORY
     // ------------------------------
     pPrevBus: Array[MilkParams] = Array(new MilkConfig(
-      isSim = true,
+      pGen = GenConfig.V0,
 
-      readOnly = false,
-      nHart = 1,
       nAddrBit = 32,
+      readOnly = false,
       useAmo = false,
-      nDataByte = 4,
-
-      useHw = false,
-      usePlow = false,
-      hasPlowExec = false,
-      hasPlowHard = "",
-      usePlowRnd = false
+      nDataByte = 4
     )),
-
-    // ------------------------------
-    //            GLOBAL
-    // ------------------------------
-    isSim: Boolean = true,
 
     // ------------------------------
     //          CONTROLLER
@@ -195,8 +164,6 @@ object CornConfig {
   ): CornConfig = new CornConfig(
     pPrevBus = pPrevBus,
 
-    isSim = isSim,
-
     useFsmReg = useFsmReg,
     nNextBufferDepth = nNextBufferDepth,
     nThroughBufferDepth = nThroughBufferDepth,
@@ -210,13 +177,9 @@ object CornConfig {
   def apply(
     pPrevBus: Array[MilkParams], 
 
-    isSim: Boolean,
-
     pAbs: CornAbs
   ): CornConfig = new CornConfig(
     pPrevBus = pPrevBus,
-
-    isSim = isSim,
 
     useFsmReg = pAbs.useFsmReg,
     nNextBufferDepth = pAbs.nNextBufferDepth,
