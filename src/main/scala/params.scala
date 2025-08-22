@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-21 10:51:45 am                                       *
+ * Last Modified: 2025-08-22 08:22:45 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -77,8 +77,8 @@ trait CornParams extends CacheParams {
   //          NEXT MEMORY
   // ------------------------------
   def pNextBus: MilkParams = new MilkConfig(
-    pGen = pPrevBus(0).pGen,
-
+    pGen = pGen,
+    
     nAddrBit = pPrevBus(0).nAddrBit,
     readOnly = pPrevBus(0).readOnly,
     useAmo = false,
