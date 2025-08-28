@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-20 03:25:03 pm                                       *
+ * Last Modified: 2025-08-28 09:17:06 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -30,6 +30,8 @@ class Prev(p: CornParams) extends Module {
   val f_fsm = new PrevFSM(p)
 
   val io = IO(new Bundle {
+    val i_en = Input(Vec(p.nHart, Bool()))
+
     val b_prev = Flipped(new MilkIO(p.pPrevBus(0)))
 
     val i_rep = Input(Bool())
@@ -39,7 +41,8 @@ class Prev(p: CornParams) extends Module {
 
     val b_read = Flipped(new ReadIO(p))
     val b_write = if (!p.readOnly) Some(Flipped(new WriteIO(p))) else None
-    val b_through = if (!p.readOnly) Some(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W))) else None
+    
+    val b_wthrough = if (!p.readOnly) Some(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W))) else None
   })
 
   val init_rsv = Wire(Vec(p.nHart, new ReserveBus(p)))
@@ -77,6 +80,7 @@ class Prev(p: CornParams) extends Module {
 
   w_req.valid := m_req.io.b_out.valid
   w_req.exec := m_req.io.b_out.exec
+  w_req.ctrl.get.cache := ~io.i_en(w_req.exec.hart)
   w_req.ctrl.get.addr.tag := m_req.io.b_out.ctrl.get.addr(p.nAddrBit - 1, p.nAddrBit - p.nTagBit)
   w_req.ctrl.get.addr.index := m_req.io.b_out.ctrl.get.addr(p.nAddrBit - p.nTagBit - 1, p.nAddrBit - p.nTagBit - p.nIndexBit)
   w_req.ctrl.get.addr.dslct := m_req.io.b_out.ctrl.get.addr(p.nDSlctBit + p.nDOffsetBit - 1, p.nDOffsetBit)
@@ -94,7 +98,7 @@ class Prev(p: CornParams) extends Module {
   io.b_acc.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid
   io.b_acc.addr := w_req.ctrl.get.addr
 
-  switch(r_fsm) {
+  switch (r_fsm) {
     is (f_fsm.s0HIT) {
       when (w_req.valid & ~io.b_acc.hit & ~w_wait_next) {
         r_fsm := f_fsm.s1MISS
@@ -143,6 +147,7 @@ class Prev(p: CornParams) extends Module {
     m_next.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & ~io.b_acc.hit
   }
   m_next.io.b_in.exec := w_req.exec
+  m_next.io.b_in.ctrl.get.cache := w_req.ctrl.get.cache
   m_next.io.b_in.ctrl.get.addr := w_req.ctrl.get.addr
   m_next.io.b_in.ctrl.get.addr.line := io.b_acc.line
   m_next.io.b_in.ctrl.get.op := w_req.ctrl.get.op
@@ -280,16 +285,16 @@ class Prev(p: CornParams) extends Module {
   //             WRITE
   // ------------------------------
   if (!p.readOnly) {
-    w_wait_through := w_ack.ctrl.get.op.wa & ~io.b_through.get.ready
+    w_wait_through := w_ack.ctrl.get.op.wa & ~io.b_wthrough.get.ready
 
     io.b_write.get.valid := w_ack.valid & w_ack.ctrl.get.op.wa & ~w_wait_through & ~w_wait_ack
     io.b_write.get.addr := w_ack.ctrl.get.addr
     io.b_write.get.mask := w_ack.ctrl.get.op.mask
     io.b_write.get.data := w_wdata
 
-    io.b_through.get.valid := w_ack.valid & w_ack.ctrl.get.op.wa & ~w_wait_ack
-    io.b_through.get.exec := w_ack.exec
-    io.b_through.get.data.get := w_wdata
+    io.b_wthrough.get.valid := w_ack.valid & w_ack.ctrl.get.op.wa & ~w_wait_ack
+    io.b_wthrough.get.exec := w_ack.exec
+    io.b_wthrough.get.data.get := w_wdata
   } else {
     w_wait_through := false.B
   }

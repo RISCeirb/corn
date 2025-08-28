@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-20 03:24:45 pm                                       *
+ * Last Modified: 2025-08-28 06:14:18 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -29,7 +29,7 @@ class Next(p: CornParams) extends Module {
 
     val b_next = new MilkIO(p.pNextBus)
 
-    val b_through = if (!p.readOnly) Some(Flipped(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W)))) else None
+    val b_wthrough = if (!p.readOnly) Some(Flipped(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W)))) else None
     val o_rep = Output(new EndBus(p))
     val b_write = Flipped(new WriteIO(p))
   })
@@ -89,13 +89,13 @@ class Next(p: CornParams) extends Module {
   // *******************************
   //              ACK
   // *******************************
-  val m_through = if (!p.readOnly) Some(Module(new GenFifo(p.pGen, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))) else None
+  val m_wthrough = if (!p.readOnly) Some(Module(new GenFifo(p.pGen, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))) else None
 
   // ------------------------------
   //             BUFFER
   // ------------------------------
   if (!p.readOnly) {
-    m_buf.io.b_out(0).ready := (m_buf.io.b_out(0).ctrl.get.rep & io.b_next.read.valid) | (m_buf.io.b_out(0).ctrl.get.op.wa & io.b_next.write.ready & m_through.get.io.b_out(0).valid)
+    m_buf.io.b_out(0).ready := (m_buf.io.b_out(0).ctrl.get.rep & io.b_next.read.valid) | (m_buf.io.b_out(0).ctrl.get.op.wa & io.b_next.write.ready & m_wthrough.get.io.b_out(0).valid)
   } else {
     m_buf.io.b_out(0).ready := m_buf.io.b_out(0).ctrl.get.rep & io.b_next.read.valid
   }
@@ -119,14 +119,14 @@ class Next(p: CornParams) extends Module {
   //            THROUGH
   // ------------------------------
   if (!p.readOnly) {
-    m_through.get.io.i_flush := 0.U.asTypeOf(m_through.get.io.i_flush)
+    m_wthrough.get.io.i_flush := 0.U.asTypeOf(m_wthrough.get.io.i_flush)
 
-    m_through.get.io.b_in(0) <> io.b_through.get
-    m_through.get.io.b_out(0).ready := m_buf.io.b_out(0).valid & m_buf.io.b_out(0).ctrl.get.op.wa & io.b_next.write.ready
+    m_wthrough.get.io.b_in(0) <> io.b_wthrough.get
+    m_wthrough.get.io.b_out(0).ready := m_buf.io.b_out(0).valid & m_buf.io.b_out(0).ctrl.get.op.wa & io.b_next.write.ready
 
-    io.b_next.write.valid := m_buf.io.b_out(0).valid & m_buf.io.b_out(0).ctrl.get.op.wa & m_through.get.io.b_out(0).valid
+    io.b_next.write.valid := m_buf.io.b_out(0).valid & m_buf.io.b_out(0).ctrl.get.op.wa & m_wthrough.get.io.b_out(0).valid
     io.b_next.write.exec := m_buf.io.b_out(0).exec
-    io.b_next.write.data := m_through.get.io.b_out(0).data.get
+    io.b_next.write.data := m_wthrough.get.io.b_out(0).data.get
 
   } else {
     io.b_next.write.valid := false.B

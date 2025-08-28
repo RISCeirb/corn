@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-20 03:24:34 pm                                       *
+ * Last Modified: 2025-08-28 09:16:17 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -134,6 +134,7 @@ class ReserveBus(p: CornParams) extends Bundle {
 //            CONTROL
 // ******************************
 class PrevCtrlBus(p: CornParams) extends Bundle {
+  val cache = Bool()
   val addr = new AddrBus(p)
   val op = new OpBus(p)
 
@@ -141,6 +142,7 @@ class PrevCtrlBus(p: CornParams) extends Bundle {
 }
 
 class NextCtrlBus(p: CornParams) extends Bundle {
+  val cache = Bool()
   val addr = new AddrBus(p)
   val op = new OpBus(p)
   val rep = Bool()
