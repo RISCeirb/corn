@@ -31,7 +31,10 @@ class Corn(p: CornParams) extends Module(p) {
   // ******************************
   //              PREV
   // ******************************
-  m_prev.io.i_en := io.i_en
+//  m_prev.io.i_en := io.i_en
+  for (h <- 0 until p.nHart) {
+    m_prev.io.i_en(h) := true.B
+  }
   m_prev.io.b_prev <> io.b_prev(0)
   m_prev.io.i_rep := m_next.io.o_rep.valid
 
