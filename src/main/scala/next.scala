@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-28 06:14:18 pm                                       *
+ * Last Modified: 2025-09-05 08:35:44 am                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -29,12 +29,15 @@ class Next(p: CornParams) extends Module {
 
     val b_next = new MilkIO(p.pNextBus)
 
+    val b_rthrough = new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W))
     val b_wthrough = if (!p.readOnly) Some(Flipped(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W)))) else None
     val o_rep = Output(new EndBus(p))
     val b_write = Flipped(new WriteIO(p))
   })
 
   val m_buf = Module(new GenFifo(p.pGen, new NextCtrlBus(p), UInt(0.W), 4, p.nNextBufferDepth, 1, 1, false))
+  val m_rthrough = Module(new GenFifo(p.pGen, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))
+  val m_wthrough = if (!p.readOnly) Some(Module(new GenFifo(p.pGen, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))) else None
 
   // ******************************
   //              REQ
@@ -86,26 +89,24 @@ class Next(p: CornParams) extends Module {
   }
   m_buf.io.b_in(0).ctrl.get.end := io.b_in.ctrl.get.rep & (r_dslct === (p.nData - 1).U(p.nDSlctBit.W))
 
-  // *******************************
+  // ******************************
   //              ACK
-  // *******************************
-  val m_wthrough = if (!p.readOnly) Some(Module(new GenFifo(p.pGen, UInt(0.W), UInt(p.nDataBit.W),4, p.nThroughBufferDepth, 1, 1, false))) else None
-
+  // ******************************
   // ------------------------------
   //             BUFFER
   // ------------------------------
   if (!p.readOnly) {
-    m_buf.io.b_out(0).ready := (m_buf.io.b_out(0).ctrl.get.rep & io.b_next.read.valid) | (m_buf.io.b_out(0).ctrl.get.op.wa & io.b_next.write.ready & m_wthrough.get.io.b_out(0).valid)
+    m_buf.io.b_out(0).ready := ((m_buf.io.b_out(0).ctrl.get.rep | (~m_buf.io.b_out(0).ctrl.get.cache & m_buf.io.b_out(0).ctrl.get.op.ra & m_rthrough.io.b_in(0).ready)) & io.b_next.read.valid) | (m_buf.io.b_out(0).ctrl.get.op.wa & io.b_next.write.ready & m_wthrough.get.io.b_out(0).valid)
   } else {
-    m_buf.io.b_out(0).ready := m_buf.io.b_out(0).ctrl.get.rep & io.b_next.read.valid
+    m_buf.io.b_out(0).ready := ((m_buf.io.b_out(0).ctrl.get.rep | (~m_buf.io.b_out(0).ctrl.get.cache & m_buf.io.b_out(0).ctrl.get.op.ra & m_rthrough.io.b_in(0).ready)) & io.b_next.read.valid)
   }
 
   // ------------------------------
-  //            REPLACE
+  //         REPLACE / READ
   // ------------------------------
-  io.b_next.read.ready := m_buf.io.b_out(0).valid & m_buf.io.b_out(0).ctrl.get.rep
+  io.b_next.read.ready := m_buf.io.b_out(0).valid & (m_buf.io.b_out(0).ctrl.get.rep | (~m_buf.io.b_out(0).ctrl.get.cache & m_buf.io.b_out(0).ctrl.get.op.ra & m_rthrough.io.b_in(0).ready))
 
-  io.b_write.valid := m_buf.io.b_out(0).valid & io.b_next.read.valid
+  io.b_write.valid := m_buf.io.b_out(0).valid & m_buf.io.b_out(0).ctrl.get.rep & io.b_next.read.valid
   io.b_write.addr := m_buf.io.b_out(0).ctrl.get.addr
   io.b_write.mask := SIZE.toMask(p.nDataByte, SIZE.toSize(p.nDataByte).U)
   io.b_write.data := io.b_next.read.data
@@ -115,8 +116,16 @@ class Next(p: CornParams) extends Module {
   io.o_rep.index := m_buf.io.b_out(0).ctrl.get.addr.index
   io.o_rep.line := m_buf.io.b_out(0).ctrl.get.addr.line
 
+  m_rthrough.io.i_flush := 0.U.asTypeOf(m_rthrough.io.i_flush)
+
+  m_rthrough.io.b_in(0).valid := m_buf.io.b_out(0).valid & ~m_buf.io.b_out(0).ctrl.get.rep & ~m_buf.io.b_out(0).ctrl.get.cache & m_buf.io.b_out(0).ctrl.get.op.ra & io.b_next.read.valid
+  m_rthrough.io.b_in(0).exec := m_buf.io.b_out(0).exec
+  m_rthrough.io.b_in(0).data.get := io.b_next.read.data
+
+  io.b_rthrough <> m_rthrough.io.b_out(0)
+
   // ------------------------------
-  //            THROUGH
+  //             WRITE
   // ------------------------------
   if (!p.readOnly) {
     m_wthrough.get.io.i_flush := 0.U.asTypeOf(m_wthrough.get.io.i_flush)

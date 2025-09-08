@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-28 09:07:16 pm                                       *
+ * Last Modified: 2025-08-29 04:36:25 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -34,6 +34,7 @@ class Corn(p: CornParams) extends Module(p) {
   m_prev.io.i_en := io.i_en
   m_prev.io.b_prev <> io.b_prev(0)
   m_prev.io.i_rep := m_next.io.o_rep.valid
+  m_prev.io.b_rthrough <> m_next.io.b_rthrough
 
   // ******************************
   //              NEXT
