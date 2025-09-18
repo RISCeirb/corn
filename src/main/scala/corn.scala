@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-22 08:22:18 am                                       *
+ * Last Modified: 2025-09-12 04:49:48 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -31,15 +31,20 @@ class Corn(p: CornParams) extends Module(p) {
   // ******************************
   //              PREV
   // ******************************
+//  m_prev.io.i_en := io.i_en
+  for (h <- 0 until p.nHart) {
+    m_prev.io.i_en(h) := true.B
+  }
   m_prev.io.b_prev <> io.b_prev(0)
   m_prev.io.i_rep := m_next.io.o_rep.valid
+  m_prev.io.b_rthrough <> m_next.io.b_rthrough
 
   // ******************************
   //              NEXT
   // ******************************
   m_next.io.b_in <> m_prev.io.b_next
   m_next.io.b_next <> io.b_next
-  if (!p.readOnly) m_next.io.b_through.get <> m_prev.io.b_through.get
+  if (!p.readOnly) m_next.io.b_wthrough.get <> m_prev.io.b_wthrough.get
 
   // ******************************
   //             CACHE

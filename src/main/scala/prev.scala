@@ -3,7 +3,7 @@
  * Created Date: 2023-02-25 04:11:31 pm                                        *
  * Author: Mathieu Escouteloup                                                 *
  * -----                                                                       *
- * Last Modified: 2025-08-22 08:22:56 am                                       *
+ * Last Modified: 2025-09-12 04:50:02 pm                                       *
  * Modified By: Mathieu Escouteloup                                            *
  * -----                                                                       *
  * License: See LICENSE.md                                                     *
@@ -30,6 +30,8 @@ class Prev(p: CornParams) extends Module {
   val f_fsm = new PrevFSM(p)
 
   val io = IO(new Bundle {
+    val i_en = Input(Vec(p.nHart, Bool()))
+
     val b_prev = Flipped(new MilkIO(p.pPrevBus(0)))
 
     val i_rep = Input(Bool())
@@ -39,7 +41,9 @@ class Prev(p: CornParams) extends Module {
 
     val b_read = Flipped(new ReadIO(p))
     val b_write = if (!p.readOnly) Some(Flipped(new WriteIO(p))) else None
-    val b_through = if (!p.readOnly) Some(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W))) else None
+
+    val b_rthrough = Flipped(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W)))
+    val b_wthrough = if (!p.readOnly) Some(new GenRVIO(p.pGen, UInt(0.W), UInt(p.nDataBit.W))) else None
   })
 
   val init_rsv = Wire(Vec(p.nHart, new ReserveBus(p)))
@@ -55,7 +59,8 @@ class Prev(p: CornParams) extends Module {
   val w_wait_reg = Wire(Bool())
   val w_wait_next = Wire(Bool())
   val w_wait_ack = Wire(Bool())
-  val w_wait_through = Wire(Bool())
+  val w_wait_rthrough = Wire(Bool())
+  val w_wait_wthrough = Wire(Bool())
 
   // ******************************
   //              REQ
@@ -70,13 +75,14 @@ class Prev(p: CornParams) extends Module {
   m_req.io.b_port <> io.b_prev.req
 
   if (!p.readOnly) {
-    m_req.io.b_out.ready := (r_fsm === f_fsm.s0HIT) & io.b_acc.hit & ~w_wait_reg & (~w_wait_next | ~m_req.io.b_out.ctrl.get.wa)
+    m_req.io.b_out.ready := (r_fsm === f_fsm.s0HIT) & io.b_acc.hit & ~w_wait_reg & (~w_wait_next | (~w_req.ctrl.get.cache & ~m_req.io.b_out.ctrl.get.wa))
   } else {
-    m_req.io.b_out.ready := (r_fsm === f_fsm.s0HIT) & io.b_acc.hit & ~w_wait_reg
+    m_req.io.b_out.ready := (r_fsm === f_fsm.s0HIT) & io.b_acc.hit & ~w_wait_reg & (~w_wait_next | ~w_req.ctrl.get.cache)
   }
 
   w_req.valid := m_req.io.b_out.valid
   w_req.exec := m_req.io.b_out.exec
+  w_req.ctrl.get.cache := io.i_en(w_req.exec.hart)
   w_req.ctrl.get.addr.tag := m_req.io.b_out.ctrl.get.addr(p.nAddrBit - 1, p.nAddrBit - p.nTagBit)
   w_req.ctrl.get.addr.index := m_req.io.b_out.ctrl.get.addr(p.nAddrBit - p.nTagBit - 1, p.nAddrBit - p.nTagBit - p.nIndexBit)
   w_req.ctrl.get.addr.dslct := m_req.io.b_out.ctrl.get.addr(p.nDSlctBit + p.nDOffsetBit - 1, p.nDOffsetBit)
@@ -91,12 +97,12 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //              FSM
   // ------------------------------
-  io.b_acc.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid
+  io.b_acc.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & w_req.ctrl.get.cache
   io.b_acc.addr := w_req.ctrl.get.addr
 
-  switch(r_fsm) {
+  switch (r_fsm) {
     is (f_fsm.s0HIT) {
-      when (w_req.valid & ~io.b_acc.hit & ~w_wait_next) {
+      when (w_req.valid & w_req.ctrl.get.cache & ~io.b_acc.hit & ~w_wait_next) {
         r_fsm := f_fsm.s1MISS
       }
     }
@@ -113,7 +119,7 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   if (p.useRsv) {
     for (h <- 0 until p.nHart) {
-      when ((r_fsm === f_fsm.s0HIT) & w_req.valid & io.b_acc.hit & ~w_wait_reg & ~w_wait_next & (h.U === w_req.exec.hart)) {
+      when ((r_fsm === f_fsm.s0HIT) & w_req.valid & w_req.ctrl.get.cache & io.b_acc.hit & ~w_wait_reg & ~w_wait_next & (h.U === w_req.exec.hart)) {
         when (w_req.ctrl.get.op.op === OP.LR) {
           r_rsv.get(h).valid := true.B
           r_rsv.get(h).size := w_req.ctrl.get.op.size
@@ -138,21 +144,29 @@ class Prev(p: CornParams) extends Module {
   m_next.io.i_flush := 0.U.asTypeOf(m_next.io.i_flush)
 
   if (!p.readOnly) {
-    m_next.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & (~io.b_acc.hit | (io.b_acc.hit & ~w_wait_reg & w_req.ctrl.get.op.wa))
+    m_next.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & (~io.b_acc.hit | ~w_req.ctrl.get.cache | (io.b_acc.hit & ~w_wait_reg & w_req.ctrl.get.op.wa))
   } else {
-    m_next.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & ~io.b_acc.hit
+    m_next.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & (~io.b_acc.hit | ~w_req.ctrl.get.cache)
   }
   m_next.io.b_in.exec := w_req.exec
+  m_next.io.b_in.ctrl.get.cache := w_req.ctrl.get.cache
   m_next.io.b_in.ctrl.get.addr := w_req.ctrl.get.addr
   m_next.io.b_in.ctrl.get.addr.line := io.b_acc.line
   m_next.io.b_in.ctrl.get.op := w_req.ctrl.get.op
-  when (~io.b_acc.hit) {
-    m_next.io.b_in.ctrl.get.op.op := OP.R
-    m_next.io.b_in.ctrl.get.op.size := SIZE.toSize(p.nDataByte).U
-    m_next.io.b_in.ctrl.get.rep := true.B
+  when (w_req.ctrl.get.cache) {
+    when (~io.b_acc.hit) {
+      m_next.io.b_in.ctrl.get.op.op := OP.R
+      m_next.io.b_in.ctrl.get.op.size := SIZE.toSize(p.nDataByte).U
+      m_next.io.b_in.ctrl.get.rep := true.B
+    }.otherwise {
+      m_next.io.b_in.ctrl.get.op.op := OP.W
+      m_next.io.b_in.ctrl.get.op.size := w_req.ctrl.get.op.size
+      m_next.io.b_in.ctrl.get.rep := false.B
+    }
   }.otherwise {
-    m_next.io.b_in.ctrl.get.op.op := OP.W
-    m_next.io.b_in.ctrl.get.op.size := w_req.ctrl.get.op.size
+    if (p.useAmo) {
+      m_next.io.b_in.ctrl.get.op.op := Mux(w_req.ctrl.get.op.a, OP.R, w_req.ctrl.get.op.op)
+    }
     m_next.io.b_in.ctrl.get.rep := false.B
   }
   m_next.io.b_in.ctrl.get.end := false.B
@@ -172,12 +186,16 @@ class Prev(p: CornParams) extends Module {
 
   m_reg.io.i_flush := 0.U.asTypeOf(m_reg.io.i_flush)
 
-  m_reg.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & io.b_acc.hit & (~w_wait_next | ~m_req.io.b_out.ctrl.get.wa)
+  if (!p.readOnly) {
+    m_reg.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & io.b_acc.hit & (~w_wait_next | (~w_req.ctrl.get.cache & ~m_req.io.b_out.ctrl.get.wa))
+  } else {
+    m_reg.io.b_in.valid := (r_fsm === f_fsm.s0HIT) & w_req.valid & io.b_acc.hit & (~w_wait_next | ~w_req.ctrl.get.cache)
+  }
   m_reg.io.b_in.exec := w_req.exec
   m_reg.io.b_in.ctrl.get := w_req.ctrl.get
   m_reg.io.b_in.ctrl.get.addr.line := io.b_acc.line
 
-  m_reg.io.b_out.ready := ~(w_wait_ack | w_wait_through)
+  m_reg.io.b_out.ready := ~(w_wait_ack | w_wait_wthrough)
 
   // Read cache / Save in register if locked
   io.b_read.valid := true.B
@@ -187,11 +205,9 @@ class Prev(p: CornParams) extends Module {
 
   m_rdata.io.i_flush := 0.U.asTypeOf(m_rdata.io.i_flush)
 
-  m_rdata.io.b_in.valid := m_reg.io.b_out.valid & (w_wait_ack | w_wait_through)
+  m_rdata.io.b_in.valid := m_reg.io.b_out.valid & m_reg.io.b_out.ctrl.get.cache & (w_wait_ack | w_wait_wthrough)
   m_rdata.io.b_in.exec := m_reg.io.b_out.exec
   m_rdata.io.b_in.data.get := io.b_read.data
-
-  m_rdata.io.b_out.ready := ~(w_wait_ack | w_wait_through)
 
   // Bus
   w_ack.valid := m_reg.io.b_out.valid
@@ -224,23 +240,33 @@ class Prev(p: CornParams) extends Module {
   // ------------------------------
   //              PREV
   // ------------------------------
-  // Read
-  if (p.useRsv) {
-    w_rdata := Mux(w_ack.ctrl.get.op.sc, ~w_ack.ctrl.get.op.rsv.get, w_ack.data.get)
-  } else {
-    w_rdata := w_ack.data.get
+  // Read: Data
+  m_rdata.io.b_out.ready := w_ack.ctrl.get.cache & ~(w_wait_ack | w_wait_wthrough)
+
+  w_wait_rthrough := ~w_ack.ctrl.get.cache & w_ack.ctrl.get.op.ra & ~io.b_rthrough.valid
+  io.b_rthrough.ready := ~w_ack.ctrl.get.cache & ~w_wait_ack
+
+  when (w_ack.ctrl.get.cache) {
+    if (p.useRsv) {
+      w_rdata := Mux(w_ack.ctrl.get.op.sc, ~w_ack.ctrl.get.op.rsv.get, w_ack.data.get)
+    } else {
+      w_rdata := w_ack.data.get
+    }
+  }.otherwise {
+    w_rdata := io.b_rthrough.data.get
   }
 
+  // Read: Prev
   if (p.useRsv || p.useAmo) {
-    io.b_prev.read.valid := w_ack.valid & w_ack.ctrl.get.op.ra & r_rport
+    io.b_prev.read.valid := w_ack.valid & w_ack.ctrl.get.op.ra & ~w_wait_rthrough & r_rport
   } else {
-    io.b_prev.read.valid := w_ack.valid & w_ack.ctrl.get.op.ra
+    io.b_prev.read.valid := w_ack.valid & w_ack.ctrl.get.op.ra & ~w_wait_rthrough
   }
   io.b_prev.read.exec := w_ack.exec
   io.b_prev.read.data := w_rdata
 
   if (p.useRsv || p.useAmo) {
-    when (w_ack.valid & w_ack.ctrl.get.op.a) {
+    when (w_ack.valid & w_ack.ctrl.get.cache & w_ack.ctrl.get.op.a) {
       when (r_rport) {
         r_rport := ~io.b_prev.read.ready | m_wport.get.io.b_out.valid
       }.otherwise {
@@ -253,7 +279,7 @@ class Prev(p: CornParams) extends Module {
   if (!p.readOnly) {
     m_wport.get.io.b_port <> io.b_prev.write
 
-    m_wport.get.io.b_out.ready := w_ack.valid & (w_ack.ctrl.get.op.wa | w_ack.ctrl.get.op.sc) & ~w_wait_through
+    m_wport.get.io.b_out.ready := w_ack.valid & (w_ack.ctrl.get.op.wa | w_ack.ctrl.get.op.sc) & ~w_wait_wthrough
   } else {
     io.b_prev.write.ready := true.B
   }
@@ -280,18 +306,18 @@ class Prev(p: CornParams) extends Module {
   //             WRITE
   // ------------------------------
   if (!p.readOnly) {
-    w_wait_through := w_ack.ctrl.get.op.wa & ~io.b_through.get.ready
+    w_wait_wthrough := w_ack.ctrl.get.op.wa & ~io.b_wthrough.get.ready
 
-    io.b_write.get.valid := w_ack.valid & w_ack.ctrl.get.op.wa & ~w_wait_through & ~w_wait_ack
+    io.b_write.get.valid := w_ack.valid & w_ack.ctrl.get.cache & w_ack.ctrl.get.op.wa & ~w_wait_wthrough & ~w_wait_ack
     io.b_write.get.addr := w_ack.ctrl.get.addr
     io.b_write.get.mask := w_ack.ctrl.get.op.mask
     io.b_write.get.data := w_wdata
 
-    io.b_through.get.valid := w_ack.valid & w_ack.ctrl.get.op.wa & ~w_wait_ack
-    io.b_through.get.exec := w_ack.exec
-    io.b_through.get.data.get := w_wdata
+    io.b_wthrough.get.valid := w_ack.valid & w_ack.ctrl.get.op.wa & ~w_wait_ack
+    io.b_wthrough.get.exec := w_ack.exec
+    io.b_wthrough.get.data.get := w_wdata
   } else {
-    w_wait_through := false.B
+    w_wait_wthrough := false.B
   }
 
   // ******************************
